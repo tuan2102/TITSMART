@@ -1,0 +1,33 @@
+.aider*
+node_modules/
+web-admin/node_modules/
+web-admin/release/
+web-admin/dist/
+backend/node_modules/
+mobile-app/node_modules/
+mobile/node_modules/
+mobile/.expo/
+web-admin/android/app/build/
+web-admin/android/.gradle/
+# Secrets & Environment variables
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
+
+# Backups & Database dumps
+backups/
+*.dump
+*.sql.gz
+*.backup
+*.rdb
+
+# Binaries & packages
+*.apk
+*.exe
+*.dll
+*.asar
+*.bin
+/documents/

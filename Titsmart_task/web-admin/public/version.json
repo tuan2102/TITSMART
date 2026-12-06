@@ -1,0 +1,10 @@
+{
+    "version":  "3.9.27",
+    "date":  "2026-11-30",
+    "notes":  [
+                  "Bổ sung cột chuyên biệt 'Trước VAT', 'Thuế & VAT' và 'Tổng thanh toán (Sau VAT)' trên bảng quản lý hồ sơ chứng từ.",
+                  "Bóc tách chi tiết giá trị phụ lục hợp đồng: Tách rõ 'Phụ lục trước VAT' và 'Tiền VAT phụ lục' trong báo cáo hiệu quả tài chính dự án.",
+                  "Tự động tính toán và đối chiếu công nợ chuẩn xác giữa giá trị ký kết và giá trị thanh toán thực tế."
+              ],
+    "buildDate":  "2026-11-30T06:36:00.000Z"
+}

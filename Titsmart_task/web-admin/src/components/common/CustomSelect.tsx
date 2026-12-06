@@ -1,0 +1,310 @@
+import React, { useState, useRef, useEffect } from 'react';
+import ReactDOM from 'react-dom';
+import { ChevronDown } from 'lucide-react';
+
+interface CustomSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'> {
+  placeholder?: string;
+  value?: string | number;
+  onChange?: (e: any) => void;
+  children?: React.ReactNode;
+  searchable?: boolean;
+  allowCustomInput?: boolean;
+}
+
+export const CustomSelect: React.FC<CustomSelectProps> = ({
+  value,
+  onChange,
+  children,
+  className = '',
+  disabled = false,
+  required = false,
+  searchable = false,
+  allowCustomInput = false,
+  placeholder,
+  ...rest
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const options: { value: string | number; label: React.ReactNode; className?: string }[] = [];
+
+  const childrenArray = React.Children.toArray(children);
+  childrenArray.forEach((child: any) => {
+    if (React.isValidElement(child) && child.type === 'option') {
+      const childElement = child as React.ReactElement;
+      options.push({
+        value: childElement.props.value !== undefined ? childElement.props.value : childElement.props.children,
+        label: childElement.props.children,
+        className: childElement.props.className
+      });
+    }
+  });
+
+  const selectedOption = options.find((opt) => String(opt.value) === String(value));
+  const isUuid = typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  const displayLabel = selectedOption
+    ? selectedOption.label
+    : (allowCustomInput && value
+        ? String(value)
+        : (isUuid ? (placeholder || '-- Không có --') : (value && value !== 'default' ? String(value) : (placeholder || ''))));
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        containerRef.current && 
+        !containerRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const openDropdown = () => {
+    if (disabled || isOpen) return;
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const dropdownHeight = Math.min(options.length * 34 + 8, 240);
+      const spaceBelow = window.innerHeight - rect.bottom;
+
+      if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
+        setDropdownStyle({
+          position: 'fixed',
+          bottom: window.innerHeight - rect.top + 2,
+          left: rect.left,
+          width: Math.max(rect.width, 140),
+          zIndex: 999999,
+        });
+      } else {
+        setDropdownStyle({
+          position: 'fixed',
+          top: rect.bottom + 2,
+          left: rect.left,
+          width: Math.max(rect.width, 140),
+          zIndex: 999999,
+        });
+      }
+    }
+    if (allowCustomInput) {
+      setSearchTerm(value ? String(value) : "");
+    } else {
+      setSearchTerm("");
+    }
+    setIsOpen(true);
+  };
+
+  const toggleDropdown = () => {
+    if (isOpen) setIsOpen(false);
+    else openDropdown();
+  };
+
+  const handleSelect = (val: string | number) => {
+    setIsOpen(false);
+    if (onChange) {
+      // Đảm bảo trình duyệt kịp vẽ lại (đóng dropdown) trước khi xử lý state nặng
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          onChange({ target: { value: val } } as any);
+        });
+      });
+    }
+  };
+
+  const hasPadding = className.includes('px-') || className.includes('py-') || className.includes('p-');
+  const hasBg = className.includes('bg-');
+  const hasBorder = className.includes('border');
+  const hasRounded = className.includes('rounded');
+
+  // Tránh dùng Regex Lookbehind (?<=) vì gây UI Crash trên Safari / iOS < 16.4
+  const tokens = className.split(/\s+/).filter(Boolean);
+  const layoutClasses = tokens.filter(t => 
+    t.startsWith('flex-') || 
+    t.startsWith('w-') || 
+    t.startsWith('h-') || 
+    t.startsWith('min-w-') || 
+    t.startsWith('max-w-') || 
+    t.startsWith('min-h-') || 
+    t.startsWith('max-h-') || 
+    ['hidden', 'block', 'inline-block'].includes(t)
+  ).join(' ') || 'inline-block w-full';
+
+  const fontSizeToken = tokens.find(t => 
+    t.startsWith('text-xs') || 
+    t.startsWith('text-sm') || 
+    t.startsWith('text-base') || 
+    t.startsWith('text-lg') || 
+    t.startsWith('text-xl') || 
+    t.startsWith('text-2xl') || 
+    t.startsWith('text-[')
+  );
+  const fontSizeClass = fontSizeToken || '';
+
+  const innerClassName = tokens.filter(t => 
+    !t.startsWith('flex-') && 
+    !t.startsWith('w-') && 
+    !t.startsWith('h-') && 
+    !t.startsWith('min-w-') && 
+    !t.startsWith('max-w-') && 
+    !t.startsWith('min-h-') && 
+    !t.startsWith('max-h-') && 
+    !['hidden', 'block', 'inline-block'].includes(t)
+  ).join(' ');
+
+  const triggerClassName = `relative flex items-center justify-between min-w-0 w-full h-full ${
+    hasPadding ? '' : 'px-3 py-2'
+  } ${hasBg ? '' : 'bg-white'} ${
+    hasBorder ? '' : 'border border-slate-200'
+  } ${hasRounded ? '' : 'rounded-lg'} text-left focus:outline-none transition-all cursor-pointer ${
+    disabled ? 'opacity-50 cursor-not-allowed bg-slate-50' : 'hover:border-primary/50'
+  } ${
+    isOpen ? 'ring-2 ring-primary/20 border-primary' : ''
+  } ${innerClassName}`.replace(/focus:ring-[^\s]+/g, '');
+
+  const extractText = (node: any): string => {
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    if (Array.isArray(node)) return node.map(extractText).join("");
+    if (node && typeof node === "object" && node.props && node.props.children) return extractText(node.props.children);
+    return "";
+  };
+  const normalizeVN = (str: string) => {
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+  };
+  const filteredOptions = searchable 
+    ? options.filter(opt => {
+        const optionText = normalizeVN(extractText(opt.label));
+        const searchWords = normalizeVN(searchTerm).trim().split(/\s+/).filter(Boolean);
+        return searchWords.every(word => optionText.includes(word));
+      }) 
+    : options;
+
+  const dropdownEl = isOpen && !disabled ? (
+    <div
+      ref={dropdownRef}
+      style={dropdownStyle}
+      onClick={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      className="bg-white rounded-lg shadow-[0_10px_30px_rgba(0,0,0,0.12)] border border-slate-100 py-1 max-h-60 overflow-auto custom-scrollbar text-left"
+    >
+      
+      {filteredOptions.length === 0 ? (
+        <div className={`px-3 py-2 text-slate-500 italic text-center ${fontSizeClass}`}>Trống</div>
+      ) : (
+        filteredOptions.map((option, idx) => (
+          <div
+            key={String(option.value) + idx}
+            className={`px-3 py-2 cursor-pointer transition-colors ${fontSizeClass} ${option.className || ''} ${
+              String(value) === String(option.value)
+                ? 'bg-blue-50 text-primary font-semibold'
+                : 'hover:bg-slate-50'
+            } ${!option.className ? 'text-slate-700' : ''}`}
+            onMouseDown={(e) => { e.preventDefault(); handleSelect(option.value); }}
+            onClick={(e) => { e.preventDefault(); handleSelect(option.value); }}
+          >
+            {option.label}
+          </div>
+        ))
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div className={`relative ${layoutClasses} min-w-0`} ref={containerRef}>
+      
+      {searchable ? (
+        <div 
+          className={triggerClassName} 
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleDropdown();
+          }} 
+          style={{ cursor: disabled ? "not-allowed" : "pointer" }}
+        >
+          <input
+            type="text"
+            className="w-full h-full bg-transparent border-none outline-none pr-6 cursor-pointer"
+            style={{ color: "inherit", fontWeight: "inherit", fontSize: "inherit", margin: 0, padding: 0 }}
+            placeholder={isOpen ? "Nhập để tìm kiếm..." : "-- Chọn --"}
+            disabled={disabled}
+            value={isOpen ? searchTerm : (allowCustomInput ? String(value || "") : ((typeof displayLabel === "string" ? displayLabel : extractText(displayLabel)) || ""))}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              if (!isOpen) openDropdown();
+              if (allowCustomInput && onChange) {
+                onChange({ target: { value: e.target.value } } as any);
+              }
+            }}
+            onFocus={() => openDropdown()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isOpen) openDropdown();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (filteredOptions.length > 0) {
+                  handleSelect(filteredOptions[0].value);
+                } else if (allowCustomInput) {
+                  handleSelect(searchTerm);
+                }
+              }
+            }}
+          />
+          <span 
+            className="absolute inset-y-0 right-0 flex items-center pr-2 cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleDropdown();
+            }}
+          >
+            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180 text-primary" : ""}`} />
+          </span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={triggerClassName}
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleDropdown();
+          }}
+          disabled={disabled}
+        >
+          <span className={`block truncate min-w-0 flex-1 ${className.includes('px-1') || className.includes('text-[10px]') || className.includes('text-xs') ? 'pr-3.5' : 'pr-6'}`} title={typeof displayLabel === "string" ? displayLabel : ""}>{displayLabel || "\u00A0"}</span>
+          <span className="absolute inset-y-0 right-0 flex items-center pr-1">
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${isOpen ? "rotate-180 text-primary" : ""}`} />
+          </span>
+        </button>
+      )}
+
+
+      {required && (
+        <input
+          type="text"
+          required
+          value={value === undefined || value === null || value === '' ? '' : String(value)}
+          onChange={() => {}}
+          className="absolute opacity-0 w-0 h-0 pointer-events-none"
+          tabIndex={-1}
+        />
+      )}
+
+      {typeof document !== 'undefined' && ReactDOM.createPortal(dropdownEl, document.body)}
+    </div>
+  );
+};

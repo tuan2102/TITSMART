@@ -1,0 +1,3 @@
+BEGIN;
+DO $$ DECLARE v_x int; BEGIN SELECT 1 INTO v_x FROM pg_class LIMIT 1; END $$;
+ROLLBACK;
